@@ -1,6 +1,7 @@
 import logging
 import sys
-import os
+
+from core.paths import data_path
 
 
 def setup_logger():
@@ -16,15 +17,8 @@ def setup_logger():
 
     logger.addHandler(ch)
 
-    # File handler
-    if not getattr(sys, "frozen", False):
-        log_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app.log"
-        )
-    else:
-        log_path = "app.log"
-
-    fh = logging.FileHandler(log_path)
+    # File handler -- immer neben Projekt bzw. .exe, nie im Arbeitsverzeichnis
+    fh = logging.FileHandler(data_path("app.log"), encoding="utf-8")
     fh.setLevel(logging.INFO)
     fh.setFormatter(formatter)
     logger.addHandler(fh)
@@ -33,4 +27,4 @@ def setup_logger():
 
 
 logger = setup_logger()
-__all__ = ['logger']
+__all__ = ["logger"]

@@ -1,6 +1,7 @@
 import json
 import os
-import sys
+
+from core.paths import resource_path
 
 
 class LocalizationManager:
@@ -10,14 +11,7 @@ class LocalizationManager:
         self.current_lang = default_lang
         self.translations = {}
 
-        # Basis-Pfad ermitteln (funktioniert in VSC und später als .exe)
-        if getattr(sys, "frozen", False):
-            base_path = sys._MEIPASS
-        else:
-            # Geht 2 Ebenen hoch: core/ -> AutoShutdownApp/
-            base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-        self.locales_path = os.path.join(base_path, "locales")
+        self.locales_path = resource_path("locales")
 
         # Initial laden
         self.load_language(default_lang)
@@ -27,9 +21,9 @@ class LocalizationManager:
         file_path = os.path.join(self.locales_path, f"{lang_code}.json")
 
         if not os.path.exists(file_path):
-            from . import logger
+            from . import logger as logger_module
 
-            logger.error(f"FEHLER: Sprachdatei nicht gefunden: {file_path}")
+            logger_module.logger.error(f"Sprachdatei nicht gefunden: {file_path}")
             # Fallback auf leeres Dict, damit App nicht crasht
             self.translations = {}
             return
