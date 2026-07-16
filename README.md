@@ -6,6 +6,10 @@
 [![GitHub release](https://img.shields.io/github/v/release/x3kim/auto-shutdown-manager)](https://github.com/x3kim/auto-shutdown-manager/releases)
 [![GitHub downloads](https://img.shields.io/github/downloads/x3kim/auto-shutdown-manager/total)](https://github.com/x3kim/auto-shutdown-manager/releases)
 
+### ⬇️ [Download AutoShutdownManager.exe](https://github.com/x3kim/auto-shutdown-manager/releases/latest)
+
+No installation, no Python, no setup — download it and double-click. Windows 10/11.
+
 ## 📖 Description
 
 **Auto Shutdown Manager** is a user-friendly Windows desktop application that automatically shuts down, restarts, hibernates, or puts your PC to sleep after a period of inactivity (no mouse/keyboard input).

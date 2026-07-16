@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-shutdown-manager"
-version = "2.0.0"
+version = "2.1.0"
 description = "Windows idle timer for automatic shutdown/sleep"
 readme = "README.md"
 license = {file = "LICENSE"}
