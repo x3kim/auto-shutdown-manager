@@ -13,6 +13,30 @@ from ui import theme
 from ui.components.progress_ring import ProgressRing
 from ui.warning_dialog import WarningDialog
 
+# So lange vor dem Limit erscheint der Warndialog.
+WARNING_LEAD_SECONDS = 60
+
+# Unter diesem Idle-Wert gilt der Nutzer als gerade aktiv gewesen.
+ACTIVE_THRESHOLD_SECONDS = 1.0
+
+
+def evaluate_trigger(idle_sec: float, limit_sec: int, action_fired: bool):
+    """Entscheidet, ob gewarnt wird und ob neu scharf geschaltet werden darf.
+
+    Nach dem Auslösen wird erst wieder scharf geschaltet, wenn der Nutzer
+    wirklich aktiv war. Ohne diese Sperre baut eine fehlgeschlagene Aktion
+    -- etwa `shutdown /h` bei in Windows deaktiviertem Ruhezustand -- sofort
+    den nächsten Dialog, weil die Idle-Zeit ja hoch bleibt. Das Ergebnis
+    wären endlos neue Warnfenster im Minutentakt.
+
+    Gibt (warnen, action_fired) zurück.
+    """
+    if idle_sec < ACTIVE_THRESHOLD_SECONDS:
+        action_fired = False
+
+    warn = idle_sec >= limit_sec - WARNING_LEAD_SECONDS and not action_fired
+    return warn, action_fired
+
 
 class MainWindow(ctk.CTk):
     def __init__(self):
@@ -28,6 +52,7 @@ class MainWindow(ctk.CTk):
 
         self.is_monitoring = False
         self.warning_active = False
+        self.action_fired = False
         self.is_minimized = False
         self.target_minutes = int(self.config.get("target_minutes"))
         self.minimize_to_tray_active = bool(self.config.get("minimize_to_tray"))
@@ -502,9 +527,11 @@ class MainWindow(ctk.CTk):
                 color = theme.DANGER if progress > 0.9 else theme.ACCENT
                 self.ring.set_progress(progress, color)
 
-            trigger_sec = limit_sec - 60
+            warn, self.action_fired = evaluate_trigger(
+                idle_sec, limit_sec, self.action_fired
+            )
 
-            if idle_sec >= trigger_sec:
+            if warn:
                 self.warning_active = True
                 self.deiconify()
                 self.state("normal")  # Falls minimiert, hochholen
@@ -517,3 +544,5 @@ class MainWindow(ctk.CTk):
         action = self.config.get("action")
         self.monitor.execute_action(action)
         self.warning_active = False
+        # Gesperrt bis der Nutzer wieder aktiv war, siehe evaluate_trigger()
+        self.action_fired = True
