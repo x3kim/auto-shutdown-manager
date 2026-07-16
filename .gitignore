@@ -26,9 +26,13 @@ share/python-wheels/
 *.egg
 
 # PyInstaller
+# .gitignore kennt keine Kommentare hinter einem Muster - sie wuerden Teil
+# des Musters und die Regel liefe ins Leere. Kommentar deshalb eigene Zeile.
 dist/
 build/
-*.spec  # Keep build.spec (committed for CI)
+*.spec
+# build.spec wird gebraucht (CI baut damit die EXE)
+!build.spec
 
 # Installer logs
 pip-log.txt
@@ -81,7 +85,8 @@ app.log
 __pycache__/
 .pytest_cache/
 *.exe
-*.whl  # Build artifacts
+# Build-Artefakte
+*.whl
 
 # Claude Code
 .claude/
