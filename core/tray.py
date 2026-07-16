@@ -1,26 +1,41 @@
+import os
+import threading
+
 import pystray
 from PIL import Image, ImageDraw
-import threading
-import os
-import sys
+
+from core.paths import resource_path
 
 
 class SystemTrayIcon:
-    def __init__(self, app, window_title="Auto Shutdown"):
+    def __init__(self, app, window_title="Auto Shutdown", loc=None):
         self.app = app
         self.title = window_title
+        self.loc = loc
         self.icon = None
         self.thread = None
+
+    def _text(self, key, fallback):
+        return self.loc.get(key) if self.loc else fallback
+
+    def _build_menu(self):
+        return pystray.Menu(
+            pystray.MenuItem(
+                self._text("TRAY_OPEN", "Open"), self.on_open_click, default=True
+            ),
+            pystray.MenuItem(self._text("TRAY_EXIT", "Exit"), self.on_exit_click),
+        )
+
+    def refresh_menu(self):
+        """Baut das Menü neu, z.B. nach einem Sprachwechsel."""
+        if self.icon:
+            self.icon.menu = self._build_menu()
+            self.icon.update_menu()
 
     def create_image(self):
         """Lädt das Icon oder erstellt ein Ersatzbild, falls keines da ist."""
         # 1. Versuchen, icon.ico zu laden
-        if getattr(sys, "frozen", False):
-            base_path = os.path.dirname(sys.executable)
-        else:
-            base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-        icon_path = os.path.join(base_path, "assets", "icon.ico")
+        icon_path = resource_path("assets", "icon.ico")
 
         if os.path.exists(icon_path):
             return Image.open(icon_path)
@@ -49,14 +64,9 @@ class SystemTrayIcon:
     def run(self):
         """Startet das Icon in einem eigenen Thread."""
         image = self.create_image()
-
-        # Das Menü (Rechtsklick Optionen)
-        menu = (
-            pystray.MenuItem("Öffnen / Open", self.on_open_click, default=True),
-            pystray.MenuItem("Beenden / Exit", self.on_exit_click),
+        self.icon = pystray.Icon(
+            "auto_shutdown_manager", image, self.title, self._build_menu()
         )
-
-        self.icon = pystray.Icon("name", image, self.title, menu)
 
         # Starten im Hintergrund-Thread, damit die GUI nicht einfriert
         self.thread = threading.Thread(target=self.icon.run)

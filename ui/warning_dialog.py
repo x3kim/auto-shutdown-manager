@@ -1,7 +1,15 @@
-import customtkinter as ctk
 import winsound
-from core.monitor import IdleMonitor
+
+import customtkinter as ctk
+
 from core.localization import LocalizationManager
+from core.monitor import IdleMonitor
+from ui import theme
+from ui.components.progress_ring import ProgressRing
+
+# Ab hier wird der Countdown rot und der Warnton wiederholt.
+CRITICAL_SECONDS = 10
+BEEP_AT = (30, 10, 5, 4, 3, 2, 1)
 
 
 class WarningDialog(ctk.CTkToplevel):
@@ -19,63 +27,63 @@ class WarningDialog(ctk.CTkToplevel):
         self.action_callback = action_callback
         self.parent = parent
 
-        # --- Fenster Setup ---
-        self.title(self.loc.get("WARN_TITLE"))
-        self.geometry("420x280")  # Etwas höher für den Balken
-        self.resizable(False, False)
-        self.attributes("-topmost", True)
-        self.overrideredirect(True)
-        self.configure(fg_color="#2b2b2b")
-
-        # Zentrieren
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width // 2) - 210
-        y = (screen_height // 2) - 140
-        self.geometry(f"+{x}+{y}")
-
-        self.grab_set()
-
-        # --- UI Elemente ---
-        self.lbl_title = ctk.CTkLabel(
-            self,
-            text=self.loc.get("WARN_TITLE"),
-            font=("Segoe UI", 22, "bold"),
-            text_color="#ff5555",
-        )
-        self.lbl_title.pack(pady=(20, 5))
-
-        self.lbl_info = ctk.CTkLabel(
-            self, text=self.loc.get("WARN_INFO"), font=("Segoe UI", 14)
-        )
-        self.lbl_info.pack(pady=5)
-
-        self.lbl_countdown = ctk.CTkLabel(
-            self, text="60", font=("Segoe UI", 55, "bold")
-        )
-        self.lbl_countdown.pack(pady=(5, 5))
-
-        # --- PROGRESS BAR (NEU) ---
-        self.progress = ctk.CTkProgressBar(self, width=320, height=15)
-        self.progress.set(1.0)  # Startet voll (100%)
-        self.progress.configure(progress_color="#1f6aa5")  # Blau
-        self.progress.pack(pady=(0, 20))
-
-        # Cancel Button
-        self.btn_cancel = ctk.CTkButton(
-            self,
-            text="CANCEL / ABBRECHEN",
-            fg_color="#444",
-            hover_color="#555",
-            command=self.close_dialog,
-        )
-        self.btn_cancel.pack(pady=10)
-
         self.total_seconds = 60.0
         self.remaining_seconds = 60
 
+        self._setup_window()
+        self._build_widgets()
+
         self.play_sound()
         self.check_loop()
+
+    def _setup_window(self):
+        width, height = 420, 400
+        self.title(self.loc.get("WARN_TITLE"))
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        self.overrideredirect(True)
+
+        x = (self.winfo_screenwidth() // 2) - (width // 2)
+        y = (self.winfo_screenheight() // 2) - (height // 2)
+        self.geometry(f"{width}x{height}+{x}+{y}")
+
+        self.configure(fg_color=theme.CARD_BG)
+        self.grab_set()
+
+    def _build_widgets(self):
+        self.lbl_title = ctk.CTkLabel(
+            self,
+            text=self.loc.get("WARN_TITLE"),
+            font=(theme.FONT_FAMILY, 20, "bold"),
+            text_color=theme.DANGER,
+            wraplength=380,
+        )
+        self.lbl_title.pack(pady=(24, 4))
+
+        self.lbl_info = ctk.CTkLabel(
+            self,
+            text=self.loc.get("WARN_INFO"),
+            font=theme.FONT_BODY,
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_info.pack(pady=(0, 12))
+
+        self.ring = ProgressRing(self, size=170, thickness=12)
+        self.ring.pack()
+        self.ring.set_text(str(self.remaining_seconds), "")
+        self.ring.set_progress(1.0, theme.ACCENT)
+
+        self.btn_cancel = ctk.CTkButton(
+            self,
+            text=self.loc.get("WARN_CANCEL"),
+            font=theme.FONT_BUTTON,
+            height=44,
+            corner_radius=10,
+            fg_color=theme.ACCENT,
+            hover_color=theme.ACCENT_HOVER,
+            command=self.close_dialog,
+        )
+        self.btn_cancel.pack(pady=(18, 22), padx=40, fill="x")
 
     def play_sound(self):
         try:
@@ -84,36 +92,25 @@ class WarningDialog(ctk.CTkToplevel):
             pass
 
     def check_loop(self):
-        current_idle = self.idle_monitor.get_idle_seconds()
-
-        # 1. User aktiv -> Abbruch
-        if current_idle < 1.0:
+        # 1. User wieder aktiv -> Abbruch
+        if self.idle_monitor.get_idle_seconds() < 1.0:
             self.close_dialog()
             return
 
-        # 2. Zeit abgelaufen -> Action
+        # 2. Zeit abgelaufen -> Aktion ausführen
         if self.remaining_seconds <= 0:
             self.action_callback()
             self.destroy()
             return
 
-        # 3. Sound bei kritischen Zeiten
-        if self.remaining_seconds in [30, 10, 5, 4, 3, 2, 1]:
+        if self.remaining_seconds in BEEP_AT:
             self.play_sound()
 
-        # 4. Countdown Text Update
-        self.lbl_countdown.configure(text=str(self.remaining_seconds))
+        is_critical = self.remaining_seconds <= CRITICAL_SECONDS
+        color = theme.DANGER if is_critical else theme.ACCENT
 
-        # 5. Progress Bar Update (Berechnung: Rest / Gesamt)
-        progress_val = self.remaining_seconds / self.total_seconds
-        self.progress.set(progress_val)
-
-        # Farbe ändern wenn es knapp wird (unter 60 Sekunden)
-        if self.remaining_seconds <= 60:
-            self.lbl_countdown.configure(text_color="#ff0000")
-            self.progress.configure(progress_color="#ff0000")  # Rot
-        else:
-            self.progress.configure(progress_color="#1f6aa5")  # Blau
+        self.ring.set_text(str(self.remaining_seconds), "")
+        self.ring.set_progress(self.remaining_seconds / self.total_seconds, color)
 
         self.remaining_seconds -= 1
         self.after(1000, self.check_loop)

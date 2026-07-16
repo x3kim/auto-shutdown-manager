@@ -1,6 +1,7 @@
 import json
 import os
-import sys
+
+from core.paths import data_path
 
 
 class ConfigManager:
@@ -10,15 +11,14 @@ class ConfigManager:
         "action": "shutdown",
         "appearance_mode": "Dark",
         "minimize_to_tray": False,  # <--- NEU: Standard ist "Aus" (Taskleiste)
+        "auto_start_monitoring": False,  # Überwachung sofort beim App-Start
+        "run_on_windows_startup": False,  # App mit Windows starten (Registry)
+        "start_minimized": False,  # App ohne sichtbares Fenster starten
     }
 
     def __init__(self):
-        if getattr(sys, "frozen", False):
-            base_path = os.path.dirname(sys.executable)
-        else:
-            base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-        self.config_path = os.path.join(base_path, "settings.json")
+        # settings.json muss neben der .exe liegen, nicht im Temp-Verzeichnis
+        self.config_path = data_path("settings.json")
         self.settings = self.DEFAULT_SETTINGS.copy()
         self.load()
 
@@ -29,18 +29,18 @@ class ConfigManager:
                     data = json.load(f)
                     self.settings.update(data)
             except Exception as e:
-                from . import logger
+                from . import logger as logger_module
 
-                logger.error(f"Fehler beim Laden der Config: {e}")
+                logger_module.logger.error(f"Fehler beim Laden der Config: {e}")
 
     def save(self):
         try:
             with open(self.config_path, "w", encoding="utf-8") as f:
                 json.dump(self.settings, f, indent=4)
         except Exception as e:
-            from . import logger
+            from . import logger as logger_module
 
-            logger.error(f"Fehler beim Speichern der Config: {e}")
+            logger_module.logger.error(f"Fehler beim Speichern der Config: {e}")
 
     def get(self, key):
         return self.settings.get(key, self.DEFAULT_SETTINGS.get(key))
